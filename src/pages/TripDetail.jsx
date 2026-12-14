@@ -203,6 +203,7 @@ export default function TripDetail() {
   }
 
   const allActivities = trip.itinerary_days?.flatMap(d => d.activities) ?? [];
+  const visitedCount = allActivities.filter(a => a.status === 'visited').length;
   const totalEstimated = allActivities.reduce((sum, a) => sum + Number(a.estimated_cost || 0), 0);
   const totalTicket = allActivities.reduce((sum, a) => sum + Number(a.ticket_cost || 0), 0);
   const totalMeal = allActivities.reduce((sum, a) => sum + Number(a.meal_cost || 0), 0);
