@@ -1,0 +1,85 @@
+@import "tailwindcss";
+
+/* ===== Scrollbar bertema Surakarta =====
+   Thumb  : motif truntum (bunga bintang kecil khas batik Solo) emas di atas navy
+   Ujung  : atas = menara Panggung Sangga Buwana, bawah = atap pendopo joglo
+   Jalur  : krem dengan sulur titik emas tipis                                  */
+
+/* Chrome, Edge, Safari, dan browser berbasis WebKit */
+*::-webkit-scrollbar {
+  width: 14px;
+  height: 14px;
+}
+
+/* Jalur */
+*::-webkit-scrollbar-track {
+  background-color: rgba(251, 249, 245, 0.75);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='8' viewBox='0 0 14 8'><circle cx='7' cy='4' r='0.9' fill='%23b8893f' fill-opacity='0.5'/></svg>");
+  background-repeat: repeat-y;
+  background-position: center top;
+  border-left: 1px solid rgba(214, 211, 209, 0.5);
+}
+
+/* Thumb: truntum berulang */
+*::-webkit-scrollbar-thumb {
+  min-height: 48px;
+  background-color: #1a1a2e;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='16' viewBox='0 0 10 16'><polygon fill='%23e0b872' points='5,1.6 5.46,3.89 6.56,3.44 6.11,4.54 8.4,5 6.11,5.46 6.56,6.56 5.46,6.11 5,8.4 4.54,6.11 3.44,6.56 3.89,5.46 1.6,5 3.89,4.54 3.44,3.44 4.54,3.89'/><g fill='%23e0b872' fill-opacity='0.7'><circle cx='1.5' cy='12.5' r='0.6'/><circle cx='5' cy='12.5' r='0.6'/><circle cx='8.5' cy='12.5' r='0.6'/></g></svg>");
+  background-repeat: repeat-y;
+  background-position: center top;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+/* Hover atau ditarik: thumb emas, motif navy */
+*::-webkit-scrollbar-thumb:hover,
+*::-webkit-scrollbar-thumb:active {
+  background-color: #b8893f;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='16' viewBox='0 0 10 16'><polygon fill='%231a1a2e' points='5,1.6 5.46,3.89 6.56,3.44 6.11,4.54 8.4,5 6.11,5.46 6.56,6.56 5.46,6.11 5,8.4 4.54,6.11 3.44,6.56 3.89,5.46 1.6,5 3.89,4.54 3.44,3.44 4.54,3.89'/><g fill='%231a1a2e' fill-opacity='0.7'><circle cx='1.5' cy='12.5' r='0.6'/><circle cx='5' cy='12.5' r='0.6'/><circle cx='8.5' cy='12.5' r='0.6'/></g></svg>");
+}
+
+/* Tombol ujung: hanya satu di atas dan satu di bawah */
+*::-webkit-scrollbar-button:single-button {
+  display: block;
+  width: 14px;
+  height: 22px;
+  background-color: transparent;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 14px 18px;
+}
+*::-webkit-scrollbar-button:vertical:start:increment,
+*::-webkit-scrollbar-button:vertical:end:decrement,
+*::-webkit-scrollbar-button:horizontal:start:decrement,
+*::-webkit-scrollbar-button:horizontal:end:increment,
+*::-webkit-scrollbar-button:horizontal:start:increment,
+*::-webkit-scrollbar-button:horizontal:end:decrement {
+  display: none;
+}
+
+/* Atas: menara Panggung Sangga Buwana */
+*::-webkit-scrollbar-button:vertical:start:decrement {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='18' viewBox='0 0 14 18'><g fill='%231a1a2e'><rect x='6.8' y='0.4' width='0.5' height='2'/><polygon points='7,2 9.5,6.5 4.5,6.5'/><rect x='5.8' y='6.5' width='2.4' height='2.5'/><polygon points='3.8,11 10.2,11 8.8,9 5.2,9'/><rect x='5.2' y='11' width='3.6' height='3'/><rect x='4' y='14' width='6' height='3'/></g></svg>");
+}
+
+/* Bawah: atap pendopo joglo */
+*::-webkit-scrollbar-button:vertical:end:increment {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='18' viewBox='0 0 14 18'><g fill='%231a1a2e'><polygon points='5.5,5 8.5,5 7,2.5'/><polygon points='3.5,8 10.5,8 8.5,5 5.5,5'/><polygon points='1.5,11 12.5,11 10.5,8 3.5,8'/><rect x='2.5' y='11' width='1' height='5'/><rect x='5' y='11' width='1' height='5'/><rect x='8' y='11' width='1' height='5'/><rect x='10.5' y='11' width='1' height='5'/></g></svg>");
+}
+
+*::-webkit-scrollbar-button:single-button:hover {
+  background-color: rgba(184, 137, 63, 0.18);
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Firefox hanya mendukung warna dan ketebalan, tanpa motif */
+@supports (-moz-appearance: none) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #1a1a2e rgba(251, 249, 245, 0.7);
+  }
+}
