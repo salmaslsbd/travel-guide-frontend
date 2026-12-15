@@ -1,3 +1,5 @@
+﻿"use client";
+
 import { useEffect, useRef, useState } from "react";
 
 export default function SoloAudioPlayer() {
@@ -9,11 +11,9 @@ export default function SoloAudioPlayer() {
     const audio = audioRef.current;
     if (!audio) return;
 
-    // Volume lembut 15% (ubah antara 0.08 - 0.25 sesuai kenyamanan)
-    audio.volume = 0.15;
+    audio.volume = 0.20;
 
     const events = ["click", "touchstart", "keydown"];
-
     const removeListeners = () => {
       events.forEach((ev) => window.removeEventListener(ev, tryPlay));
     };
@@ -26,15 +26,10 @@ export default function SoloAudioPlayer() {
           setPlaying(true);
           removeListeners();
         })
-        .catch(() => {
-          // Diblokir browser sampai ada interaksi pertama di layar
-        });
+        .catch(() => {});
     };
 
-    // 1. Coba putar otomatis begitu halaman dibuka
     tryPlay();
-
-    // 2. Jika browser memblokir autoplay awal, langsung putar saat user tap/klik di mana saja
     events.forEach((ev) =>
       window.addEventListener(ev, tryPlay, { passive: true })
     );
@@ -56,7 +51,7 @@ export default function SoloAudioPlayer() {
       audio.pause();
       setPlaying(false);
     } else {
-      audio.volume = 0.15;
+      audio.volume = 0.20;
       audio
         .play()
         .then(() => setPlaying(true))
@@ -66,12 +61,7 @@ export default function SoloAudioPlayer() {
 
   return (
     <div style={{ position: "fixed", bottom: "20px", right: "20px", zIndex: 9999 }}>
-      <audio
-        ref={audioRef}
-        src="/audio/solo_balapan.mp3"
-        loop
-        preload="auto"
-      />
+      <audio ref={audioRef} src="/audio/solo_balapan.mp3" loop preload="auto" />
       <button
         type="button"
         onClick={togglePlay}
