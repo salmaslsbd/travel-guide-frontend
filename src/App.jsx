@@ -5,6 +5,7 @@ import TripDetail from './pages/TripDetail';
 import TripHistory from './pages/TripHistory';
 import PlaceDetail from './pages/PlaceDetail';
 import Navbar from './components/Navbar';
+import SoloAudioPlayer from './components/SoloAudioPlayer';
 
 export default function App() {
   return (
@@ -17,6 +18,7 @@ export default function App() {
         <Route path="/history" element={<TripHistory />} />
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>
+      <SoloAudioPlayer />
     </BrowserRouter>
   );
 }
