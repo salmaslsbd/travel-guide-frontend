@@ -33,10 +33,21 @@ export default function PlaceDetail() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    getPlace(id)
-      .then((res) => setPlace(res.data?.data ?? null))
-      .catch(() => setPlace(null))
-      .finally(() => setLoading(false));
+    let cancelled = false;
+    getPlace(id, (freshPlace) => {
+      if (!cancelled && freshPlace) setPlace(freshPlace);
+    })
+      .then((res) => {
+        if (!cancelled) setPlace(res.data?.data ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) setPlace(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => { cancelled = true; };
   }, [id]);
 
   if (loading) {

@@ -1,12 +1,9 @@
-// src/api/trips.js
-// Semua fungsi komunikasi ke backend Laravel dikumpulkan di sini
+﻿// src/api/trips.js
+// Semua fungsi komunikasi ke backend Laravel + cache instan untuk navigasi cepat
 import axios from 'axios';
 
 const api = axios.create({
-  // Bawaan '/api': satu origin lewat Vite proxy (dev) atau reverse proxy (produksi).
-  // VITE_API_URL hanya diisi bila backend berada di domain lain.
   baseURL: import.meta.env.VITE_API_URL || '/api',
-  // Kirim cookie token pengunjung pada setiap request
   withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
@@ -14,28 +11,155 @@ const api = axios.create({
   },
 });
 
-// Info masa aktif token pengunjung (isi token tidak pernah dikirim ke frontend)
-export const getSession = () => api.get('/session');
+// Cache berlapis (in-memory + sessionStorage) agar perpindahan halaman instan (0 ms)
+const memCache = new Map();
+const STORAGE_PREFIX = 'solo_travel_cache_v1:';
+
+function getCache(key) {
+  if (memCache.has(key)) return memCache.get(key);
+  try {
+    const raw = sessionStorage.getItem(STORAGE_PREFIX + key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    memCache.set(key, parsed);
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function setCache(key, value) {
+  if (value === undefined || value === null) return;
+  memCache.set(key, value);
+  try {
+    sessionStorage.setItem(STORAGE_PREFIX + key, JSON.stringify(value));
+  } catch {
+    // Abaikan jika kuota sessionStorage penuh
+  }
+}
+
+function removeCache(key) {
+  memCache.delete(key);
+  try {
+    sessionStorage.removeItem(STORAGE_PREFIX + key);
+  } catch {
+    // Abaikan error storage
+  }
+}
+
+// Simpan otomatis seluruh objek place dari itinerary ke cache tempat
+function primePlacesFromTrip(trip) {
+  const days = trip?.itinerary_days;
+  if (!Array.isArray(days)) return;
+  for (const day of days) {
+    if (!Array.isArray(day.activities)) continue;
+    for (const act of day.activities) {
+      if (act?.place?.id) {
+        setCache(`place:${act.place.id}`, act.place);
+      }
+    }
+  }
+}
+
+// Info masa aktif token pengunjung
+export const getSession = () => {
+  const cached = getCache('session:meta');
+  const req = api.get('/session').then((res) => {
+    const fresh = res.data?.data;
+    if (fresh) setCache('session:meta', fresh);
+    return res;
+  });
+
+  if (cached) {
+    req.catch(() => {});
+    return Promise.resolve({ data: { data: cached } });
+  }
+  return req;
+};
 
 // Riwayat perjalanan milik token (perangkat) ini
-export const getTrips = () => api.get('/trips');
+export const getTrips = () => {
+  const cached = getCache('trips:list');
+  const req = api.get('/trips').then((res) => {
+    const fresh = res.data?.data;
+    if (Array.isArray(fresh)) setCache('trips:list', fresh);
+    return res;
+  });
 
-// Buat trip baru + generate itinerary
-export const createTrip = (data) => api.post('/trips', data);
+  if (cached) {
+    req.catch(() => {});
+    return Promise.resolve({ data: { data: cached } });
+  }
+  return req;
+};
 
-// Ambil detail trip beserta itinerary lengkap
-export const getTrip = (id) => api.get(`/trips/${id}`);
+// Buat trip baru + generate itinerary, langsung simpan ke cache
+export const createTrip = async (data) => {
+  const res = await api.post('/trips', data);
+  const created = res.data?.data;
+  if (created?.id) {
+    setCache(`trip:${created.id}`, created);
+    primePlacesFromTrip(created);
+  }
+  removeCache('trips:list');
+  return res;
+};
+
+// Ambil detail trip beserta itinerary lengkap (instan dari cache + refresh latar belakang)
+export const getTrip = (id) => {
+  const key = `trip:${id}`;
+  const cached = getCache(key);
+  const req = api.get(`/trips/${id}`).then((res) => {
+    const fresh = res.data?.data;
+    if (fresh) {
+      setCache(key, fresh);
+      primePlacesFromTrip(fresh);
+    }
+    return res;
+  });
+
+  if (cached) {
+    req.catch(() => {});
+    return Promise.resolve({ data: { data: cached } });
+  }
+  return req;
+};
 
 // Konfirmasi itinerary, ubah status ke active
-export const activateTrip = (id) => api.patch(`/trips/${id}/activate`);
+export const activateTrip = async (id) => {
+  const res = await api.patch(`/trips/${id}/activate`);
+  removeCache(`trip:${id}`);
+  removeCache('trips:list');
+  return res;
+};
 
 // Kirim koordinat GPS untuk mendapat rekomendasi adaptif dari Gemini
 export const getRecommendation = (tripId, lat, lng) =>
   api.post(`/trips/${tripId}/recommend`, { lat, lng });
 
 // Tandai satu aktivitas sebagai sudah dikunjungi
-export const markActivityVisited = (tripId, activityId) =>
-  api.post(`/trips/${tripId}/activities/${activityId}/visited`);
+export const markActivityVisited = async (tripId, activityId) => {
+  const res = await api.post(`/trips/${tripId}/activities/${activityId}/visited`);
+  removeCache(`trip:${tripId}`);
+  return res;
+};
 
-// Ambil detail tempat berdasarkan ID untuk tampilkan nama di rekomendasi
-export const getPlace = (id) => api.get(`/places/${id}`);
+// Ambil detail tempat berdasarkan ID (instan dari cache + refresh latar belakang)
+export const getPlace = (id, onRefresh) => {
+  const key = `place:${id}`;
+  const cached = getCache(key);
+  const req = api.get(`/places/${id}`).then((res) => {
+    const fresh = res.data?.data;
+    if (fresh) {
+      setCache(key, fresh);
+      if (typeof onRefresh === 'function') onRefresh(fresh);
+    }
+    return res;
+  });
+
+  if (cached) {
+    req.catch(() => {});
+    return Promise.resolve({ data: { data: cached } });
+  }
+  return req;
+};
