@@ -27,6 +27,37 @@ function formatActivityPrice(item) {
   return `Rp ${min.toLocaleString('id-ID')}${unit}`;
 }
 
+function formatCategoryLabel(place) {
+  const category = place?.category || '';
+  const name = String(place?.name || '');
+
+  if (category === 'shopping_mall') {
+    if (/\b(pasar|triwindu|klewer|gede|antik)\b/i.test(name)) {
+      return 'Pasar & Wisata Belanja';
+    }
+    if (/\b(mall|plaza|square|paragon)\b/i.test(name)) {
+      return 'Pusat Perbelanjaan';
+    }
+    return 'Wisata Belanja';
+  }
+
+  if (category === 'tourist_attraction') {
+    if (/\b(taman|park|safari|kebun|hutan|waduk|bendung|danau|satwa|alam)\b/i.test(name)) {
+      return 'Wisata Alam';
+    }
+    return 'Destinasi Wisata';
+  }
+
+  const labels = {
+    alam: 'Wisata Alam',
+    restaurant: 'Kuliner & Restoran',
+    cafe: 'Kafe & Nongkrong',
+    lodging: 'Penginapan',
+  };
+
+  return labels[category] || (category ? category.replaceAll('_', ' ') : 'Destinasi Wisata');
+}
+
 export default function PlaceDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -122,8 +153,8 @@ export default function PlaceDetail() {
         {/* Kartu Header Lokasi */}
         <div className="rounded-2xl overflow-hidden shadow-sm border border-stone-100 bg-white">
           <div className="px-5 py-5" style={{ background: 'linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)' }}>
-            <span className="inline-block rounded-full bg-white/15 px-2.5 py-0.5 text-xs text-white/90 capitalize mb-2">
-              {place.category?.replace('_', ' ') || 'Destinasi Wisata'}
+            <span className="inline-block rounded-full bg-white/15 px-2.5 py-0.5 text-xs text-white/90 mb-2">
+              {formatCategoryLabel(place)}
             </span>
             <h1 style={{ fontFamily: 'Playfair Display, serif' }} className="text-white text-2xl font-bold">
               {place.name}
