@@ -4,6 +4,7 @@ import { useParams, Link } from 'react-router-dom';
 import { getTrip, activateTrip, markActivityVisited, getRecommendation } from '../api/trips';
 import { useGPS } from '../hooks/useGPS';
 import TripMap from '../components/TripMap';
+import PlaceCardPhoto from '../components/PlaceCardPhoto';
 import { getGoogleMapsUrl } from '../utils/maps';
 
 const VISITED_RADIUS_M = 200;
@@ -378,34 +379,57 @@ export default function TripDetail() {
                   </div>
                 ) : (
                   <div className="space-y-2">
-                    {recos.map((reco, i) => (
-                      <div
-                        key={i}
-                        className="rounded-xl px-4 py-3.5 border shadow-sm"
-                        style={{ background: '#FFFFFF', borderColor: '#E9E2D7' }}
-                      >
-                        <p className="font-semibold text-sm" style={{ color: '#1a1a2e' }}>
-                          {reco.name}
-                        </p>
+                    {recos.map((reco, i) => {
+                      const recoPlaceId = reco.place_id ?? reco.id;
 
-                        {reco.reason && (
-                          <p className="text-xs mt-1" style={{ color: '#806D59' }}>
-                            {reco.reason}
-                          </p>
-                        )}
+                      return (
+                        <div
+                          key={recoPlaceId ?? i}
+                          className="rounded-xl px-4 py-3.5 border shadow-sm"
+                          style={{ background: '#FFFFFF', borderColor: '#E9E2D7' }}
+                        >
+                          {recoPlaceId && (
+                            <PlaceCardPhoto
+                              placeId={recoPlaceId}
+                              placeName={reco.name}
+                              to={`/place/${recoPlaceId}`}
+                              className="mb-2.5"
+                            />
+                          )}
 
-                        <div className="flex items-center gap-1 mt-2 text-xs" style={{ color: '#A17B4D' }}>
-                          <span>📍</span>
-                          <span>
-                            {reco.distance_m != null && `${reco.distance_m} m`}
-                            {reco.distance_m != null && ' · '}
-                            {reco.cost_complete === false
-                              ? 'Biaya belum tersedia'
-                              : formatRupiah(reco.estimated_cost)}
-                          </span>
+                          {recoPlaceId ? (
+                            <Link
+                              to={`/place/${recoPlaceId}`}
+                              className="font-semibold text-sm hover:text-amber-800 hover:underline transition-colors"
+                              style={{ color: '#1a1a2e' }}
+                            >
+                              {reco.name}
+                            </Link>
+                          ) : (
+                            <p className="font-semibold text-sm" style={{ color: '#1a1a2e' }}>
+                              {reco.name}
+                            </p>
+                          )}
+
+                          {reco.reason && (
+                            <p className="text-xs mt-1" style={{ color: '#806D59' }}>
+                              {reco.reason}
+                            </p>
+                          )}
+
+                          <div className="flex items-center gap-1 mt-2 text-xs" style={{ color: '#A17B4D' }}>
+                            <span>📍</span>
+                            <span>
+                              {reco.distance_m != null && `${reco.distance_m} m`}
+                              {reco.distance_m != null && ' · '}
+                              {reco.cost_complete === false
+                                ? 'Biaya belum tersedia'
+                                : formatRupiah(reco.estimated_cost)}
+                            </span>
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -448,6 +472,7 @@ export default function TripDetail() {
                   {/* Aktivitas hari ini */}
                   {day.activities?.map((activity, idx) => {
                     const place = activity.place;
+                    const placeId = place?.id ?? activity.place_id;
                     const hasMultipleActivities =
                       Array.isArray(place?.place_activities) && place.place_activities.length > 0;
                     const placeLabel = place?.name ?? `Tempat #${activity.place_id}`;
@@ -470,74 +495,93 @@ export default function TripDetail() {
                           {activity.status === 'visited' ? '✓' : idx + 1}
                         </div>
 
-                        {/* Isi kartu: 1 kolom di HP, 2 sisi (info kiri + harga kanan) di layar lebar */}
+                        {/* Isi kartu: foto + info kiri, harga kanan */}
                         <div className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 sm:gap-4">
-                          {/* Kiri: Nama tempat, jam, keterangan kegiatan, alamat Maps, alasan */}
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              {hasMultipleActivities ? (
-                                <Link
-                                  to={`/place/${place.id}`}
-                                  className="font-semibold text-stone-800 text-sm sm:text-[15px] hover:text-amber-800 underline decoration-stone-300 underline-offset-4 transition-colors"
-                                >
-                                  {categoryIcon(place)} {placeLabel}
-                                </Link>
-                              ) : (
-                                <span className="font-semibold text-stone-800 text-sm sm:text-[15px]">
-                                  {categoryIcon(place)} {placeLabel}
+                          {/* Kiri: Thumbnail foto + nama tempat, jam, keterangan kegiatan, alamat Maps, alasan */}
+                          <div className="min-w-0 flex-1 flex flex-col xl:flex-row xl:items-start gap-3">
+                            <PlaceCardPhoto
+                              placeId={placeId}
+                              placeName={placeLabel}
+                              to={placeId ? `/place/${placeId}` : undefined}
+                              className="w-full sm:max-w-[260px] xl:w-44 xl:max-w-none flex-shrink-0"
+                            />
+
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                {placeId ? (
+                                  <Link
+                                    to={`/place/${placeId}`}
+                                    className="font-semibold text-stone-800 text-sm sm:text-[15px] hover:text-amber-800 underline decoration-stone-300 underline-offset-4 transition-colors"
+                                  >
+                                    {categoryIcon(place)} {placeLabel}
+                                  </Link>
+                                ) : (
+                                  <span className="font-semibold text-stone-800 text-sm sm:text-[15px]">
+                                    {categoryIcon(place)} {placeLabel}
+                                  </span>
+                                )}
+
+                                <span className="inline-flex items-center rounded-md bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-600">
+                                  {activity.time_slot}
                                 </span>
+                              </div>
+
+                              {/* Keterangan kegiatan singkat */}
+                              {place?.activity_summary && (
+                                <p className="text-xs text-stone-600 mt-1.5 leading-relaxed">
+                                  {place.activity_summary}
+                                </p>
                               )}
 
-                              <span className="inline-flex items-center rounded-md bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-600">
-                                {activity.time_slot}
-                              </span>
-                            </div>
+                              {/* Tautan ke halaman detail (foto galeri + pilihan kegiatan bila tersedia) */}
+                              {hasMultipleActivities && placeId ? (
+                                <div className="mt-2">
+                                  <Link
+                                    to={`/place/${placeId}`}
+                                    className="inline-flex items-center gap-1 rounded-full bg-amber-50/70 hover:bg-amber-100/80 text-amber-900 border border-amber-200/80 px-2.5 py-0.5 text-xs font-medium transition-colors"
+                                  >
+                                    <span>Tersedia {place.place_activities.length} pilihan kegiatan &amp; rincian harga</span>
+                                    <span aria-hidden="true">→</span>
+                                  </Link>
+                                </div>
+                              ) : placeId ? (
+                                <div className="mt-2">
+                                  <Link
+                                    to={`/place/${placeId}`}
+                                    className="inline-flex items-center gap-1 rounded-full bg-stone-50 hover:bg-stone-100 text-stone-700 border border-stone-200 px-2.5 py-0.5 text-xs font-medium transition-colors"
+                                  >
+                                    <span>Lihat foto &amp; detail lokasi</span>
+                                    <span aria-hidden="true">→</span>
+                                  </Link>
+                                </div>
+                              ) : null}
 
-                            {/* Keterangan kegiatan singkat */}
-                            {place?.activity_summary && (
-                              <p className="text-xs text-stone-600 mt-1.5 leading-relaxed">
-                                {place.activity_summary}
-                              </p>
-                            )}
-
-                            {/* Tautan ke halaman detail jika tempat punya banyak pilihan kegiatan */}
-                            {hasMultipleActivities && (
-                              <div className="mt-2">
-                                <Link
-                                  to={`/place/${place.id}`}
-                                  className="inline-flex items-center gap-1 rounded-full bg-amber-50/70 hover:bg-amber-100/80 text-amber-900 border border-amber-200/80 px-2.5 py-0.5 text-xs font-medium transition-colors"
+                              {/* Alamat klikable -> langsung buka Google Maps */}
+                              {place?.address && (
+                                <a
+                                  href={getGoogleMapsUrl(place)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title="Buka lokasi ini di Google Maps"
+                                  className="mt-2 inline-flex items-start gap-1 text-xs text-stone-400 hover:text-blue-600 hover:underline transition-colors group"
                                 >
-                                  <span>Tersedia {place.place_activities.length} pilihan kegiatan &amp; rincian harga</span>
-                                  <span aria-hidden="true">→</span>
-                                </Link>
-                              </div>
-                            )}
+                                  <span className="flex-shrink-0">📍</span>
+                                  <span>{place.address}</span>
+                                  <span className="flex-shrink-0 opacity-70 group-hover:opacity-100">↗</span>
+                                </a>
+                              )}
 
-                            {/* Alamat klikable -> langsung buka Google Maps */}
-                            {place?.address && (
-                              <a
-                                href={getGoogleMapsUrl(place)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                title="Buka lokasi ini di Google Maps"
-                                className="mt-2 inline-flex items-start gap-1 text-xs text-stone-400 hover:text-blue-600 hover:underline transition-colors group"
-                              >
-                                <span className="flex-shrink-0">📍</span>
-                                <span>{place.address}</span>
-                                <span className="flex-shrink-0 opacity-70 group-hover:opacity-100">↗</span>
-                              </a>
-                            )}
-
-                            {/* Alasan rekomendasi */}
-                            {activity.reason && (
-                              <p className="text-xs text-stone-500 mt-1.5 italic leading-relaxed">
-                                {activity.reason}
-                              </p>
-                            )}
+                              {/* Alasan rekomendasi */}
+                              {activity.reason && (
+                                <p className="text-xs text-stone-500 mt-1.5 italic leading-relaxed">
+                                  {activity.reason}
+                                </p>
+                              )}
+                            </div>
                           </div>
 
                           {/* Kanan: Nominal biaya & label biaya mengisi ruang kanan di layar lebar */}
-                          <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-start gap-1.5 sm:flex-shrink-0 sm:min-w-[165px] pt-1 sm:pt-0 border-t sm:border-t-0 border-stone-100">
+                          <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-start gap-1.5 sm:flex-shrink-0 sm:min-w-[150px] pt-1 sm:pt-0 border-t sm:border-t-0 border-stone-100">
                             {activity.cost_complete === false ? (
                               <>
                                 <span className="inline-flex items-center rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700 border border-amber-200">

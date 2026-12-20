@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { getPlace } from '../api/trips';
 import { getGoogleMapsUrl } from '../utils/maps';
+import PlaceGallery from '../components/PlaceGallery';
 
 const pageStyle = {
   fontFamily: 'Inter, sans-serif',
@@ -141,6 +142,13 @@ export default function PlaceDetail() {
             )}
           </div>
         </div>
+
+        {/* Galeri Foto Lokasi */}
+        <PlaceGallery
+          key={place.id}
+          photos={place.photos || []}
+          placeName={place.name}
+        />
 
         {/* Daftar Kegiatan & Rincian Harga */}
         <div>

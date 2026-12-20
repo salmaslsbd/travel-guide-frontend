@@ -13,7 +13,18 @@ const api = axios.create({
 
 // Cache berlapis (in-memory + sessionStorage) agar perpindahan halaman instan (0 ms)
 const memCache = new Map();
-const STORAGE_PREFIX = 'solo_travel_cache_v1:';
+const photoMemCache = new Map();
+const photoInFlight = new Map();
+const STORAGE_PREFIX = 'solo_travel_cache_v2:';
+
+// Jangan simpan metadata/URL foto dari Google Places ke sessionStorage
+function stripGooglePhotos(place) {
+  if (!place || !Array.isArray(place.photos)) return place;
+  return {
+    ...place,
+    photos: place.photos.filter((p) => p?.source !== 'google_places'),
+  };
+}
 
 function getCache(key) {
   if (memCache.has(key)) return memCache.get(key);
@@ -32,7 +43,8 @@ function setCache(key, value) {
   if (value === undefined || value === null) return;
   memCache.set(key, value);
   try {
-    sessionStorage.setItem(STORAGE_PREFIX + key, JSON.stringify(value));
+    const storageValue = key.startsWith('place:') ? stripGooglePhotos(value) : value;
+    sessionStorage.setItem(STORAGE_PREFIX + key, JSON.stringify(storageValue));
   } catch {
     // Abaikan jika kuota sessionStorage penuh
   }
@@ -55,7 +67,11 @@ function primePlacesFromTrip(trip) {
     if (!Array.isArray(day.activities)) continue;
     for (const act of day.activities) {
       if (act?.place?.id) {
-        setCache(`place:${act.place.id}`, act.place);
+        const placeKey = `place:${act.place.id}`;
+        const existing = memCache.get(placeKey);
+        if (!existing || !Array.isArray(existing.photos) || existing.photos.length === 0) {
+          setCache(placeKey, act.place);
+        }
       }
     }
   }
@@ -161,5 +177,32 @@ export const getPlace = (id, onRefresh) => {
     req.catch(() => {});
     return Promise.resolve({ data: { data: cached } });
   }
+  return req;
+};
+
+// Ambil foto kartu tempat (in-memory only agar tidak memicu double request & aman secara ketentuan)
+export const getPlacePhotos = (placeId, limit = 1) => {
+  if (!placeId) return Promise.resolve([]);
+  const key = `${placeId}:${limit}`;
+
+  if (photoMemCache.has(key)) {
+    return Promise.resolve(photoMemCache.get(key));
+  }
+  if (photoInFlight.has(key)) {
+    return photoInFlight.get(key);
+  }
+
+  const req = api
+    .get(`/places/${placeId}/photos`, { params: { limit } })
+    .then((res) => {
+      const photos = Array.isArray(res.data?.data) ? res.data.data : [];
+      photoMemCache.set(key, photos);
+      return photos;
+    })
+    .finally(() => {
+      photoInFlight.delete(key);
+    });
+
+  photoInFlight.set(key, req);
   return req;
 };
