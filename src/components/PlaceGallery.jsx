@@ -141,6 +141,9 @@ export default function PlaceGallery({ photos = [], placeName = 'Destinasi' }) {
                     src={src}
                     alt={photo.caption || `${placeName} ${index + 1}`}
                     loading={index === 0 ? 'eager' : 'lazy'}
+                    decoding="async"
+                    fetchPriority={index === 0 ? 'high' : 'auto'}
+                    referrerPolicy="no-referrer"
                     onError={() => markFailed(src)}
                     className="aspect-[16/9] w-full object-cover transition duration-300 group-hover:scale-[1.02]"
                   />

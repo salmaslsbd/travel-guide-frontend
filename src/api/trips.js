@@ -13,6 +13,7 @@ const api = axios.create({
 const memCache = new Map();
 const photoMemCache = new Map();
 const photoInFlight = new Map();
+const placeInFlight = new Map();
 const placePhotoFreshAt = new Map();
 const PLACE_PHOTO_TTL_MS = 10 * 60 * 1000; // 10 menit di RAM tab
 const STORAGE_PREFIX = 'solo_travel_cache_v2:';
@@ -24,6 +25,17 @@ function stripGooglePhotos(place) {
     ...place,
     photos: place.photos.filter((p) => p?.source !== 'google_places'),
   };
+}
+
+// Pinjam foto cover dari photoMemCache di RAM (tanpa ditulis ke sessionStorage)
+function hydratePlacePhotos(place) {
+  if (!place?.id) return place;
+  if (Array.isArray(place.photos) && place.photos.length > 0) return place;
+  const cachedCover = photoMemCache.get(`${place.id}:1`);
+  if (Array.isArray(cachedCover) && cachedCover.length > 0) {
+    return { ...place, photos: cachedCover };
+  }
+  return place;
 }
 
 function getCache(key) {
@@ -74,6 +86,34 @@ function primePlacesFromTrip(trip) {
       }
     }
   }
+}
+
+function fetchPlaceDedup(id) {
+  const key = `place:${id}`;
+  if (placeInFlight.has(key)) {
+    return placeInFlight.get(key);
+  }
+
+  const req = api
+    .get(`/places/${id}`)
+    .then((res) => {
+      const fresh = res.data?.data;
+      if (fresh) {
+        setCache(key, fresh);
+        if (Array.isArray(fresh.photos) && fresh.photos.length > 0) {
+          placePhotoFreshAt.set(String(id), Date.now());
+          photoMemCache.set(`${id}:1`, fresh.photos.slice(0, 1));
+          photoMemCache.set(`${id}:5`, fresh.photos.slice(0, 5));
+        }
+      }
+      return res;
+    })
+    .finally(() => {
+      placeInFlight.delete(key);
+    });
+
+  placeInFlight.set(key, req);
+  return req;
 }
 
 export const getSession = () => {
@@ -157,24 +197,28 @@ export const isPlacePhotoFresh = (id) => {
   return Boolean(ts && Date.now() - ts < PLACE_PHOTO_TTL_MS);
 };
 
+// Panggil saat hover/sentuh kartu lokasi agar galeri siap sebelum halaman dibuka
+export const prefetchPlace = (id) => {
+  if (!id || isPlacePhotoFresh(id)) return;
+  fetchPlaceDedup(id).catch(() => {});
+};
+
 // Ambil detail tempat berdasarkan ID (instan dari cache + refresh latar belakang)
 export const getPlace = (id, onRefresh, onSettled) => {
   const key = `place:${id}`;
-  const cached = getCache(key);
+  const rawCached = getCache(key);
+  const cached = rawCached ? hydratePlacePhotos(rawCached) : null;
 
-  if (cached && isPlacePhotoFresh(id)) {
+  if (rawCached && isPlacePhotoFresh(id)) {
     if (typeof onSettled === 'function') onSettled();
     return Promise.resolve({ data: { data: cached } });
   }
 
-  const req = api
-    .get(`/places/${id}`)
+  const req = fetchPlaceDedup(id)
     .then((res) => {
       const fresh = res.data?.data;
-      if (fresh) {
-        setCache(key, fresh);
-        placePhotoFreshAt.set(String(id), Date.now());
-        if (typeof onRefresh === 'function') onRefresh(fresh);
+      if (fresh && typeof onRefresh === 'function') {
+        onRefresh(fresh);
       }
       return res;
     })
@@ -204,7 +248,9 @@ export const getPlacePhotos = (placeId, limit = 1) => {
     .get(`/places/${placeId}/photos`, { params: { limit } })
     .then((res) => {
       const photos = Array.isArray(res.data?.data) ? res.data.data : [];
-      photoMemCache.set(key, photos);
+      if (photos.length > 0) {
+        photoMemCache.set(key, photos);
+      }
       return photos;
     })
     .finally(() => {
