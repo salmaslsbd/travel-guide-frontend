@@ -4,7 +4,6 @@ import { useParams, Link } from 'react-router-dom';
 import { getTrip, activateTrip, markActivityVisited, getRecommendation } from '../api/trips';
 import { useGPS } from '../hooks/useGPS';
 import TripMap from '../components/TripMap';
-import PlaceCardPhoto from '../components/PlaceCardPhoto';
 import { getGoogleMapsUrl } from '../utils/maps';
 
 const VISITED_RADIUS_M = 200;
@@ -388,15 +387,6 @@ export default function TripDetail() {
                           className="rounded-xl px-4 py-3.5 border shadow-sm"
                           style={{ background: '#FFFFFF', borderColor: '#E9E2D7' }}
                         >
-                          {recoPlaceId && (
-                            <PlaceCardPhoto
-                              placeId={recoPlaceId}
-                              placeName={reco.name}
-                              to={`/place/${recoPlaceId}`}
-                              className="mb-2.5"
-                            />
-                          )}
-
                           {recoPlaceId ? (
                             <Link
                               to={`/place/${recoPlaceId}`}
@@ -495,89 +485,80 @@ export default function TripDetail() {
                           {activity.status === 'visited' ? '✓' : idx + 1}
                         </div>
 
-                        {/* Isi kartu: foto + info kiri, harga kanan */}
+                        {/* Isi kartu: info kiri, harga kanan */}
                         <div className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 sm:gap-4">
-                          {/* Kiri: Thumbnail foto + nama tempat, jam, keterangan kegiatan, alamat Maps, alasan */}
-                          <div className="min-w-0 flex-1 flex flex-col xl:flex-row xl:items-start gap-3">
-                            <PlaceCardPhoto
-                              placeId={placeId}
-                              placeName={placeLabel}
-                              to={placeId ? `/place/${placeId}` : undefined}
-                              className="w-full sm:max-w-[260px] xl:w-44 xl:max-w-none flex-shrink-0"
-                            />
-
-                            <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                {placeId ? (
-                                  <Link
-                                    to={`/place/${placeId}`}
-                                    className="font-semibold text-stone-800 text-sm sm:text-[15px] hover:text-amber-800 underline decoration-stone-300 underline-offset-4 transition-colors"
-                                  >
-                                    {categoryIcon(place)} {placeLabel}
-                                  </Link>
-                                ) : (
-                                  <span className="font-semibold text-stone-800 text-sm sm:text-[15px]">
-                                    {categoryIcon(place)} {placeLabel}
-                                  </span>
-                                )}
-
-                                <span className="inline-flex items-center rounded-md bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-600">
-                                  {activity.time_slot}
-                                </span>
-                              </div>
-
-                              {/* Keterangan kegiatan singkat */}
-                              {place?.activity_summary && (
-                                <p className="text-xs text-stone-600 mt-1.5 leading-relaxed">
-                                  {place.activity_summary}
-                                </p>
-                              )}
-
-                              {/* Tautan ke halaman detail (foto galeri + pilihan kegiatan bila tersedia) */}
-                              {hasMultipleActivities && placeId ? (
-                                <div className="mt-2">
-                                  <Link
-                                    to={`/place/${placeId}`}
-                                    className="inline-flex items-center gap-1 rounded-full bg-amber-50/70 hover:bg-amber-100/80 text-amber-900 border border-amber-200/80 px-2.5 py-0.5 text-xs font-medium transition-colors"
-                                  >
-                                    <span>Tersedia {place.place_activities.length} pilihan kegiatan &amp; rincian harga</span>
-                                    <span aria-hidden="true">→</span>
-                                  </Link>
-                                </div>
-                              ) : placeId ? (
-                                <div className="mt-2">
-                                  <Link
-                                    to={`/place/${placeId}`}
-                                    className="inline-flex items-center gap-1 rounded-full bg-stone-50 hover:bg-stone-100 text-stone-700 border border-stone-200 px-2.5 py-0.5 text-xs font-medium transition-colors"
-                                  >
-                                    <span>Lihat foto &amp; detail lokasi</span>
-                                    <span aria-hidden="true">→</span>
-                                  </Link>
-                                </div>
-                              ) : null}
-
-                              {/* Alamat klikable -> langsung buka Google Maps */}
-                              {place?.address && (
-                                <a
-                                  href={getGoogleMapsUrl(place)}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  title="Buka lokasi ini di Google Maps"
-                                  className="mt-2 inline-flex items-start gap-1 text-xs text-stone-400 hover:text-blue-600 hover:underline transition-colors group"
+                          {/* Kiri: Nama tempat, jam, keterangan kegiatan, alamat Maps, alasan */}
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              {placeId ? (
+                                <Link
+                                  to={`/place/${placeId}`}
+                                  className="font-semibold text-stone-800 text-sm sm:text-[15px] hover:text-amber-800 underline decoration-stone-300 underline-offset-4 transition-colors"
                                 >
-                                  <span className="flex-shrink-0">📍</span>
-                                  <span>{place.address}</span>
-                                  <span className="flex-shrink-0 opacity-70 group-hover:opacity-100">↗</span>
-                                </a>
+                                  {categoryIcon(place)} {placeLabel}
+                                </Link>
+                              ) : (
+                                <span className="font-semibold text-stone-800 text-sm sm:text-[15px]">
+                                  {categoryIcon(place)} {placeLabel}
+                                </span>
                               )}
 
-                              {/* Alasan rekomendasi */}
-                              {activity.reason && (
-                                <p className="text-xs text-stone-500 mt-1.5 italic leading-relaxed">
-                                  {activity.reason}
-                                </p>
-                              )}
+                              <span className="inline-flex items-center rounded-md bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-600">
+                                {activity.time_slot}
+                              </span>
                             </div>
+
+                            {/* Keterangan kegiatan singkat */}
+                            {place?.activity_summary && (
+                              <p className="text-xs text-stone-600 mt-1.5 leading-relaxed">
+                                {place.activity_summary}
+                              </p>
+                            )}
+
+                            {/* Tautan ke halaman detail (foto galeri + pilihan kegiatan bila tersedia) */}
+                            {hasMultipleActivities && placeId ? (
+                              <div className="mt-2">
+                                <Link
+                                  to={`/place/${placeId}`}
+                                  className="inline-flex items-center gap-1 rounded-full bg-amber-50/70 hover:bg-amber-100/80 text-amber-900 border border-amber-200/80 px-2.5 py-0.5 text-xs font-medium transition-colors"
+                                >
+                                  <span>Tersedia {place.place_activities.length} pilihan kegiatan &amp; rincian harga</span>
+                                  <span aria-hidden="true">→</span>
+                                </Link>
+                              </div>
+                            ) : placeId ? (
+                              <div className="mt-2">
+                                <Link
+                                  to={`/place/${placeId}`}
+                                  className="inline-flex items-center gap-1 rounded-full bg-stone-50 hover:bg-stone-100 text-stone-700 border border-stone-200 px-2.5 py-0.5 text-xs font-medium transition-colors"
+                                >
+                                  <span>Lihat foto &amp; detail lokasi</span>
+                                  <span aria-hidden="true">→</span>
+                                </Link>
+                              </div>
+                            ) : null}
+
+                            {/* Alamat klikable -> langsung buka Google Maps */}
+                            {place?.address && (
+                              <a
+                                href={getGoogleMapsUrl(place)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="Buka lokasi ini di Google Maps"
+                                className="mt-2 inline-flex items-start gap-1 text-xs text-stone-400 hover:text-blue-600 hover:underline transition-colors group"
+                              >
+                                <span className="flex-shrink-0">📍</span>
+                                <span>{place.address}</span>
+                                <span className="flex-shrink-0 opacity-70 group-hover:opacity-100">↗</span>
+                              </a>
+                            )}
+
+                            {/* Alasan rekomendasi */}
+                            {activity.reason && (
+                              <p className="text-xs text-stone-500 mt-1.5 italic leading-relaxed">
+                                {activity.reason}
+                              </p>
+                            )}
                           </div>
 
                           {/* Kanan: Nominal biaya & label biaya mengisi ruang kanan di layar lebar */}
