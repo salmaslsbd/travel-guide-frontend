@@ -1,5 +1,4 @@
 ﻿// src/api/trips.js
-// Semua fungsi komunikasi ke backend Laravel + cache instan untuk navigasi cepat
 import axios from 'axios';
 
 const api = axios.create({
@@ -11,10 +10,11 @@ const api = axios.create({
   },
 });
 
-// Cache berlapis (in-memory + sessionStorage) agar perpindahan halaman instan (0 ms)
 const memCache = new Map();
 const photoMemCache = new Map();
 const photoInFlight = new Map();
+const placePhotoFreshAt = new Map();
+const PLACE_PHOTO_TTL_MS = 10 * 60 * 1000; // 10 menit di RAM tab
 const STORAGE_PREFIX = 'solo_travel_cache_v2:';
 
 // Jangan simpan metadata/URL foto dari Google Places ke sessionStorage
@@ -59,7 +59,6 @@ function removeCache(key) {
   }
 }
 
-// Simpan otomatis seluruh objek place dari itinerary ke cache tempat
 function primePlacesFromTrip(trip) {
   const days = trip?.itinerary_days;
   if (!Array.isArray(days)) return;
@@ -77,7 +76,6 @@ function primePlacesFromTrip(trip) {
   }
 }
 
-// Info masa aktif token pengunjung
 export const getSession = () => {
   const cached = getCache('session:meta');
   const req = api.get('/session').then((res) => {
@@ -93,7 +91,6 @@ export const getSession = () => {
   return req;
 };
 
-// Riwayat perjalanan milik token (perangkat) ini
 export const getTrips = () => {
   const cached = getCache('trips:list');
   const req = api.get('/trips').then((res) => {
@@ -109,7 +106,6 @@ export const getTrips = () => {
   return req;
 };
 
-// Buat trip baru + generate itinerary, langsung simpan ke cache
 export const createTrip = async (data) => {
   const res = await api.post('/trips', data);
   const created = res.data?.data;
@@ -121,7 +117,6 @@ export const createTrip = async (data) => {
   return res;
 };
 
-// Ambil detail trip beserta itinerary lengkap (instan dari cache + refresh latar belakang)
 export const getTrip = (id) => {
   const key = `trip:${id}`;
   const cached = getCache(key);
@@ -141,7 +136,6 @@ export const getTrip = (id) => {
   return req;
 };
 
-// Konfirmasi itinerary, ubah status ke active
 export const activateTrip = async (id) => {
   const res = await api.patch(`/trips/${id}/activate`);
   removeCache(`trip:${id}`);
@@ -149,29 +143,44 @@ export const activateTrip = async (id) => {
   return res;
 };
 
-// Kirim koordinat GPS untuk mendapat rekomendasi adaptif dari Gemini
 export const getRecommendation = (tripId, lat, lng) =>
   api.post(`/trips/${tripId}/recommend`, { lat, lng });
 
-// Tandai satu aktivitas sebagai sudah dikunjungi
 export const markActivityVisited = async (tripId, activityId) => {
   const res = await api.post(`/trips/${tripId}/activities/${activityId}/visited`);
   removeCache(`trip:${tripId}`);
   return res;
 };
 
+export const isPlacePhotoFresh = (id) => {
+  const ts = placePhotoFreshAt.get(String(id));
+  return Boolean(ts && Date.now() - ts < PLACE_PHOTO_TTL_MS);
+};
+
 // Ambil detail tempat berdasarkan ID (instan dari cache + refresh latar belakang)
-export const getPlace = (id, onRefresh) => {
+export const getPlace = (id, onRefresh, onSettled) => {
   const key = `place:${id}`;
   const cached = getCache(key);
-  const req = api.get(`/places/${id}`).then((res) => {
-    const fresh = res.data?.data;
-    if (fresh) {
-      setCache(key, fresh);
-      if (typeof onRefresh === 'function') onRefresh(fresh);
-    }
-    return res;
-  });
+
+  if (cached && isPlacePhotoFresh(id)) {
+    if (typeof onSettled === 'function') onSettled();
+    return Promise.resolve({ data: { data: cached } });
+  }
+
+  const req = api
+    .get(`/places/${id}`)
+    .then((res) => {
+      const fresh = res.data?.data;
+      if (fresh) {
+        setCache(key, fresh);
+        placePhotoFreshAt.set(String(id), Date.now());
+        if (typeof onRefresh === 'function') onRefresh(fresh);
+      }
+      return res;
+    })
+    .finally(() => {
+      if (typeof onSettled === 'function') onSettled();
+    });
 
   if (cached) {
     req.catch(() => {});
@@ -180,7 +189,6 @@ export const getPlace = (id, onRefresh) => {
   return req;
 };
 
-// Ambil foto kartu tempat (in-memory only agar tidak memicu double request & aman secara ketentuan)
 export const getPlacePhotos = (placeId, limit = 1) => {
   if (!placeId) return Promise.resolve([]);
   const key = `${placeId}:${limit}`;

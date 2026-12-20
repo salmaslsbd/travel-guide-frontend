@@ -1,7 +1,7 @@
 ﻿// src/pages/PlaceDetail.jsx
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { getPlace } from '../api/trips';
+import { getPlace, isPlacePhotoFresh } from '../api/trips';
 import { getGoogleMapsUrl } from '../utils/maps';
 import PlaceGallery from '../components/PlaceGallery';
 
@@ -32,23 +32,41 @@ export default function PlaceDetail() {
   const navigate = useNavigate();
   const [place, setPlace] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [photosLoading, setPhotosLoading] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    getPlace(id, (freshPlace) => {
-      if (!cancelled && freshPlace) setPlace(freshPlace);
-    })
+    setLoading(true);
+    setPhotosLoading(!isPlacePhotoFresh(id));
+
+    getPlace(
+      id,
+      (freshPlace) => {
+        if (!cancelled && freshPlace) {
+          setPlace(freshPlace);
+          setPhotosLoading(false);
+        }
+      },
+      () => {
+        if (!cancelled) setPhotosLoading(false);
+      }
+    )
       .then((res) => {
         if (!cancelled) setPlace(res.data?.data ?? null);
       })
       .catch(() => {
-        if (!cancelled) setPlace(null);
+        if (!cancelled) {
+          setPlace(null);
+          setPhotosLoading(false);
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
 
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
 
   if (loading) {
@@ -83,6 +101,12 @@ export default function PlaceDetail() {
   }
 
   const activities = place.place_activities ?? [];
+  const photos = place.photos ?? [];
+  const isGooglePlace =
+    typeof place.google_place_id === 'string' &&
+    place.google_place_id.startsWith('ChIJ');
+  const showGallerySkeleton =
+    photos.length === 0 && photosLoading && isGooglePlace;
 
   return (
     <div style={pageStyle} className="min-h-screen pb-10">
@@ -143,12 +167,32 @@ export default function PlaceDetail() {
           </div>
         </div>
 
-        {/* Galeri Foto Lokasi */}
-        <PlaceGallery
-          key={place.id}
-          photos={place.photos || []}
-          placeName={place.name}
-        />
+        {/* Galeri Foto Lokasi (langsung reservasi ruang dengan skeleton saat foto masih diambil) */}
+        {showGallerySkeleton ? (
+          <div className="space-y-3" aria-busy="true" aria-label="Memuat galeri foto">
+            <div className="flex items-center justify-between gap-2">
+              <p
+                style={{ fontFamily: 'Playfair Display, serif' }}
+                className="text-stone-800 font-semibold text-lg"
+              >
+                Galeri Lokasi
+              </p>
+              <span className="rounded-full bg-stone-200/80 px-3 py-1 text-[11px] font-medium text-stone-500 animate-pulse">
+                Memuat foto...
+              </span>
+            </div>
+            <div className="flex gap-3 overflow-hidden">
+              <div className="h-64 sm:h-72 w-full sm:w-4/5 flex-shrink-0 rounded-2xl bg-stone-200/80 animate-pulse border border-stone-200/60" />
+              <div className="hidden sm:block h-64 sm:h-72 sm:w-1/5 flex-shrink-0 rounded-2xl bg-stone-200/60 animate-pulse border border-stone-200/60" />
+            </div>
+          </div>
+        ) : (
+          <PlaceGallery
+            key={place.id}
+            photos={photos}
+            placeName={place.name}
+          />
+        )}
 
         {/* Daftar Kegiatan & Rincian Harga */}
         <div>
